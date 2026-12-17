@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zıplayan Kare</title>
+
+<style>
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background-color: #222;
+  overflow: hidden;
+}
+
+canvas {
+  background-color: #4EC0CA;
+  border: 4px solid #fff;
+  border-radius: 10px;
+  max-width: 95vw;
+  max-height: 95vh;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="oyunAlani" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("oyunAlani");
+const ctx = canvas.getContext("2d");
+
+var kare = {
+  x: 60,
+  y: 300,
+  boyut: 30,
+  yercekimi: 0.4,
+  ziplama: -7,
+  hiz: 0,
+  aci: 0
+};
+
+var engeller = [];
+var parcaciklar = [];
+var bulutlar = [];
+
+var puan = 0;
+var rekor = Number(localStorage.getItem("rekor")) || 0;
+
+var oyunBitti = false;
+var oyunBasladi = false;
+var kareSayaci = 0;
+var sarsinti = 0;
+
+for (let i = 0; i < 5; i++) {
+  bulutlar.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * 200,
+    hiz: 0.2 + Math.random()
+  });
+}
+
+function parcacikOlustur(x, y, renk, adet) {
+  for (let i = 0; i < adet; i++) {
+    parcaciklar.push({
+      x: x,
+      y: y,
+      vx: (Math.random() - 0.5) * 5,
+      vy: (Math.random() - 0.5) * 5,
+      omur: 1,
+      renk: renk
+    });
+  }
+}
+
+function ekranSars() {
+  sarsinti = 10;
+}
+
+function ziplat() {
+  if (!oyunBasladi) {
+    oyunBasladi = true;
+    kare.hiz = kare.ziplama;
+    return;
+  }
+
+  if (!oyunBitti) {
+    kare.hiz = kare.ziplama;
+  }
+}
+
+function kontrol() {
+  if (!oyunBasladi || oyunBitti) {
+    resetle();
+    oyunBasladi = true;
+    kare.hiz = kare.ziplama;
+  } else {
+    ziplat();
+  }
+}
+
+document.addEventListener("keydown", function(e) {
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault();
+
+    if (oyunBitti) {
+      resetle();
+      oyunBasladi = true;
+      kare.hiz = kare.ziplama;
+    } else {
+      ziplat();
+    }
+  }
+
+  if (e.code === "Enter") {
+    e.preventDefault();
+
+    if (!oyunBasladi || oyunBitti) {
+      kontrol();
+    }
+  }
+});
+
+canvas.addEventListener("mousedown", function(e) {
+  e.preventDefault();
+
+  if (oyunBitti) {
+    resetle();
+    oyunBasladi = true;
+    kare.hiz = kare.ziplama;
+  } else {
+    ziplat();
+  }
+});
+
+canvas.addEventListener("touchstart", function(e) {
+  e.preventDefault();
+
+  if (oyunBitti) {
+    resetle();
+    oyunBasladi = true;
+    kare.hiz = kare.ziplama;
+  } else {
+    ziplat();
+  }
+}, { passive: false });
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update() {
+
+  if (sarsinti > 0) {
+    sarsinti *= 0.9;
+  }
+
+  if (!oyunBasladi || oyunBitti) {
+    parcaciklar.forEach((p, index) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.omur -= 0.02;
+
+      if (p.omur <= 0) {
+        parcaciklar.splice(index, 1);
+      }
+    });
+
+    return;
+  }
+
+  kare.hiz += kare.yercekimi;
+  kare.y += kare.hiz;
+
+  kare.aci = Math.min(
+    Math.PI / 4,
+    Math.max(-Math.PI / 4, kare.hiz / 10)
+  );
+
+  kareSayaci++;
+
+  if (kareSayaci % 90 === 0) {
+    let bosluk = 160;
+
+    let ust = Math.random() *
+      (canvas.height - bosluk - 150) + 50;
+
+    engeller.push({
+      x: canvas.width,
+      ust: ust,
+      bosluk: bosluk,
+      gecti: false
+    });
+  }
+
+  for (let i = engeller.length - 1; i >= 0; i--) {
+
+    let e = engeller[i];
+
+    e.x -= 3;
+
+    if (
+      kare.x < e.x + 50 &&
+      kare.x + kare.boyut > e.x &&
+      (
+        kare.y < e.ust ||
+        kare.y + kare.boyut > e.ust + e.bosluk
+      )
+    ) {
+      olum();
+    }
+
+    if (!e.gecti && e.x + 50 < kare.x) {
+      puan++;
+      e.gecti = true;
+    }
+
+    if (e.x < -60) {
+      engeller.splice(i, 1);
+    }
+  }
+
+  if (
+    kare.y + kare.boyut > canvas.height ||
+    kare.y < 0
+  ) {
+    olum();
+  }
+}
+
+function draw() {
+
+  ctx.save();
+
+  if (sarsinti > 0) {
+    ctx.translate(
+      Math.random() * sarsinti,
+      Math.random() * sarsinti
+    );
+  }
+
+  ctx.fillStyle = "#4EC0CA";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  engeller.forEach(e => {
+    ctx.fillStyle = "#2ecc71";
+
+    ctx.fillRect(e.x, 0, 50, e.ust);
+
+    ctx.fillRect(
+      e.x,
+      e.ust + e.bosluk,
+      50,
+      canvas.height
+    );
+  });
+
+  ctx.save();
+
+  ctx.translate(
+    kare.x + kare.boyut / 2,
+    kare.y + kare.boyut / 2
+  );
+
+  ctx.rotate(kare.aci);
+
+  ctx.fillStyle = "#e74c3c";
+
+  ctx.fillRect(
+    -kare.boyut / 2,
+    -kare.boyut / 2,
+    kare.boyut,
+    kare.boyut
+  );
+
+  ctx.restore();
+
+  ctx.fillStyle = "white";
+  ctx.font = "20px Arial";
+
+  ctx.fillText("Puan: " + puan, 10, 30);
+  ctx.fillText("Rekor: " + rekor, 10, 55);
+
+  if (!oyunBasladi) {
+
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "white";
+    ctx.font = "28px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      "ZIPLAYAN KARE",
+      canvas.width / 2,
+      240
+    );
+
+    ctx.font = "18px Arial";
+
+    ctx.fillText(
+      "Başlamak için ENTER",
+      canvas.width / 2,
+      300
+    );
+
+    ctx.fillText(
+      "SPACE veya MOUSE ile zıpla",
+      canvas.width / 2,
+      335
+    );
+
+    ctx.textAlign = "left";
+  }
+
+  if (oyunBitti) {
+
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "white";
+    ctx.font = "30px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      "OYUN BİTTİ",
+      canvas.width / 2,
+      250
+    );
+
+    ctx.font = "18px Arial";
+
+    ctx.fillText(
+      "Tekrar başlamak için tıkla veya ENTER",
+      canvas.width / 2,
+      300
+    );
+
+    ctx.textAlign = "left";
+  }
+
+  ctx.restore();
+}
+
+function olum() {
+
+  if (!oyunBitti) {
+
+    oyunBitti = true;
+
+    ekranSars();
+
+    parcacikOlustur(
+      kare.x,
+      kare.y,
+      "#e74c3c",
+      15
+    );
+
+    if (puan > rekor) {
+      rekor = puan;
+      localStorage.setItem("rekor", rekor);
+    }
+  }
+}
+
+function resetle() {
+
+  kare.y = 300;
+  kare.hiz = 0;
+  kare.aci = 0;
+
+  engeller = [];
+  parcaciklar = [];
+
+  puan = 0;
+  kareSayaci = 0;
+
+  oyunBitti = false;
+}
+
+loop();
+
+</script>
+</body>
+</html>
